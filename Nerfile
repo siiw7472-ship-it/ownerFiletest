@@ -1,0 +1,256 @@
+-- Illusion Hub 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+-- Orion GUI
+local OrionLib = loadstring(game:HttpGet(('https://pastebin.com/raw/WRUyYTdY')))()
+local Window = OrionLib:MakeWindow({
+    Name = "ILLUSION HUB",
+    HidePremium = false,
+    SaveConfig = false
+})
+
+---------------------------------------------------
+-- State
+---------------------------------------------------
+local bridgeEnabled = false
+local floatEnabled = false
+local basePos = Vector3.new(0, 50, 0)
+local floatPlatform = nil
+local bridgeParts = {}
+
+---------------------------------------------------
+-- Arcade GUI Creator (Dark/White Theme)
+---------------------------------------------------
+local function createArcadeGUI(title, onCallback, offCallback, extraButtons)
+    local old = player:WaitForChild("PlayerGui"):FindFirstChild(title.."GUI")
+    if old then old:Destroy() end
+
+    local gui = Instance.new("ScreenGui", player.PlayerGui)
+    gui.Name = title.."GUI"
+
+    -- Main Frame (Dark with white borders)
+    local frame = Instance.new("Frame", gui)
+    frame.Size = UDim2.new(0, 280, 0, 180)
+    frame.Position = UDim2.new(0.35, 0, 0.35, 0)
+    frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+    frame.BorderSizePixel = 2
+    frame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+    -- Title Bar
+    local titleBar = Instance.new("Frame", frame)
+    titleBar.Size = UDim2.new(1, 0, 0, 40)
+    titleBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    titleBar.BorderSizePixel = 0
+
+    local titleLabel = Instance.new("TextLabel", titleBar)
+    titleLabel.Size = UDim2.new(1, 0, 1, 0)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = ">>> " .. title:upper() .. " <<<"
+    titleLabel.Font = Enum.Font.Code
+    titleLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
+    titleLabel.TextSize = 16
+    titleLabel.TextStrokeTransparency = 0
+    titleLabel.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+
+    -- ON Button (Green)
+    local onBtn = Instance.new("TextButton", frame)
+    onBtn.Size = UDim2.new(0.35, 0, 0.25, 0)
+    onBtn.Position = UDim2.new(0.08, 0, 0.65, 0)
+    onBtn.Text = "[ON]"
+    onBtn.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+    onBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+    onBtn.Font = Enum.Font.Code
+    onBtn.TextSize = 18
+    onBtn.BorderSizePixel = 2
+    onBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+    -- OFF Button (Red)
+    local offBtn = Instance.new("TextButton", frame)
+    offBtn.Size = UDim2.new(0.35, 0, 0.25, 0)
+    offBtn.Position = UDim2.new(0.57, 0, 0.65, 0)
+    offBtn.Text = "[OFF]"
+    offBtn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    offBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    offBtn.Font = Enum.Font.Code
+    offBtn.TextSize = 18
+    offBtn.BorderSizePixel = 2
+    offBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+
+    onBtn.MouseButton1Click:Connect(onCallback)
+    offBtn.MouseButton1Click:Connect(offCallback)
+
+    -- Extra Buttons
+    if extraButtons then
+        for i, btn in pairs(extraButtons) do
+            local b = Instance.new("TextButton", frame)
+            b.Size = UDim2.new(0.85, 0, 0, 25)
+            b.Position = UDim2.new(0.075, 0, 0.3 + (i-1) * 0.15, 0)
+            b.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+            b.Text = ">> " .. btn.Text .. " <<"
+            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+            b.Font = Enum.Font.Code
+            b.TextSize = 14
+            b.BorderSizePixel = 1
+            b.BorderColor3 = Color3.fromRGB(255, 255, 255)
+            b.MouseButton1Click:Connect(btn.Callback)
+        end
+    end
+
+    -- Draggable
+    local drag, dragInput, startPos, startDrag
+    titleBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            startDrag = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    drag = false
+                end
+            end)
+        end
+    end)
+    titleBar.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and drag then
+            local delta = input.Position - startDrag
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+---------------------------------------------------
+-- Bridge System (Auto-generating)
+---------------------------------------------------
+local function updateBridge()
+    if not bridgeEnabled then return end
+    
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    local hrp = char.HumanoidRootPart
+    
+    -- Clean old bridge parts
+    for i = #bridgeParts, 1, -1 do
+        local part = bridgeParts[i]
+        if not part or not part.Parent or (part.Position - hrp.Position).Magnitude > 50 then
+            if part and part.Parent then part:Destroy() end
+            table.remove(bridgeParts, i)
+        end
+    end
+    
+    -- Create new bridge part
+    local part = Instance.new("Part")
+    part.Size = Vector3.new(8, 0.5, 8)
+    part.Anchored = true
+    part.CanCollide = true
+    part.Color = Color3.fromRGB(20, 20, 20)
+    part.Position = Vector3.new(hrp.Position.X, hrp.Position.Y - 3.5, hrp.Position.Z)
+    part.Parent = workspace
+    
+    table.insert(bridgeParts, part)
+end
+
+---------------------------------------------------
+-- Float System (Anti-Anticheat)
+---------------------------------------------------
+local function enableFloat()
+    floatEnabled = true
+    
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    
+    -- Create invisible floating platform
+    floatPlatform = Instance.new("Part")
+    floatPlatform.Size = Vector3.new(8, 1, 8)
+    floatPlatform.Anchored = true
+    floatPlatform.CanCollide = true
+    floatPlatform.Transparency = 1
+    floatPlatform.Position = basePos
+    floatPlatform.Parent = workspace
+    
+    -- Float animation loop
+    task.spawn(function()
+        while floatEnabled and floatPlatform do
+            -- Up
+            local upTween = TweenService:Create(floatPlatform, 
+                TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
+                {Position = basePos + Vector3.new(0, 15, 0)}
+            )
+            upTween:Play()
+            upTween.Completed:Wait()
+            
+            if not floatEnabled then break end
+            
+            -- Down
+            local downTween = TweenService:Create(floatPlatform, 
+                TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
+                {Position = basePos - Vector3.new(0, 15, 0)}
+            )
+            downTween:Play()
+            downTween.Completed:Wait()
+        end
+    end)
+end
+
+local function disableFloat()
+    floatEnabled = false
+    if floatPlatform then
+        floatPlatform:Destroy()
+        floatPlatform = nil
+    end
+end
+
+---------------------------------------------------
+-- Bridge Update Loop
+---------------------------------------------------
+RunService.Heartbeat:Connect(function()
+    if bridgeEnabled then
+        updateBridge()
+    end
+end)
+
+---------------------------------------------------
+-- Main Tab
+---------------------------------------------------
+local MainTab = Window:MakeTab({Name = "MAIN"})
+
+-- Bridge
+MainTab:AddButton({
+    Name = "BRIDGE SYSTEM",
+    Callback = function()
+        createArcadeGUI("BRIDGE",
+            function() bridgeEnabled = true end,
+            function() 
+                bridgeEnabled = false
+                for _, part in pairs(bridgeParts) do
+                    if part and part.Parent then part:Destroy() end
+                end
+                bridgeParts = {}
+            end
+        )
+    end
+})
+
+-- Float
+MainTab:AddButton({
+    Name = "FLOAT SYSTEM",
+    Callback = function()
+        createArcadeGUI("FLOAT", enableFloat, disableFloat, {
+            {
+                Text = "SET BASE POSITION",
+                Callback = function()
+                    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                        basePos = player.Character.HumanoidRootPart.Position
+                    end
+                end
+  
