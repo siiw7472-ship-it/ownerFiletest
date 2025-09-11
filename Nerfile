@@ -1,256 +1,343 @@
--- Illusion Hub 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+-- Illusion Hub Premium - BLUE EDITION -- Single-file LocalScript (StarterGui / StarterPlayerScripts) -- Features added: Teleport Highest, Immediate Exit, Brainrot (once), 3-2-1 countdown
 
-local player = Players.LocalPlayer
+local Players = game:GetService("Players") local ReplicatedStorage = game:GetService("ReplicatedStorage") local UserInputService = game:GetService("UserInputService") local ProximityPromptService = game:GetService("ProximityPromptService") local TweenService = game:GetService("TweenService") local RunService = game:GetService("RunService") local task = task
 
--- Orion GUI
-local OrionLib = loadstring(game:HttpGet(('https://pastebin.com/raw/WRUyYTdY')))()
-local Window = OrionLib:MakeWindow({
-    Name = "ILLUSION HUB",
-    HidePremium = false,
-    SaveConfig = false
-})
+local player = Players.LocalPlayer local playerGui = player:WaitForChild("PlayerGui")
 
----------------------------------------------------
--- State
----------------------------------------------------
-local bridgeEnabled = false
-local floatEnabled = false
-local basePos = Vector3.new(0, 50, 0)
-local floatPlatform = nil
-local bridgeParts = {}
+-- colors (BLUE THEME) local DARK_BLUE = Color3.fromRGB(18, 38, 72)   -- idle button local DARK_BLUE_HOVER = Color3.fromRGB(28, 70, 140) local FRAME_BG = Color3.fromRGB(8, 10, 18) local ACCENT_BLUE = Color3.fromRGB(90, 150, 255) local BUTTON_TEXT = Color3.fromRGB(240,240,250) local ACCENT_LIGHT = Color3.fromRGB(140,190,255)
 
----------------------------------------------------
--- Arcade GUI Creator (Dark/White Theme)
----------------------------------------------------
-local function createArcadeGUI(title, onCallback, offCallback, extraButtons)
-    local old = player:WaitForChild("PlayerGui"):FindFirstChild(title.."GUI")
-    if old then old:Destroy() end
+-- destroy existing GUI (anti-dup) local existingGui = playerGui:FindFirstChild("IllusionHub_PremiumBlueGui") if existingGui then existingGui:Destroy() end
 
-    local gui = Instance.new("ScreenGui", player.PlayerGui)
-    gui.Name = title.."GUI"
+-- ====== MAIN UI ====== local screenGui = Instance.new("ScreenGui") screenGui.Name = "IllusionHub_PremiumBlueGui" screenGui.ResetOnSpawn = false screenGui.Parent = playerGui screenGui.Enabled = true screenGui.IgnoreGuiInset = true
 
-    -- Main Frame (Dark with white borders)
-    local frame = Instance.new("Frame", gui)
-    frame.Size = UDim2.new(0, 280, 0, 180)
-    frame.Position = UDim2.new(0.35, 0, 0.35, 0)
-    frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-    frame.BorderSizePixel = 2
-    frame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+local frame = Instance.new("Frame", screenGui) frame.Size = UDim2.new(0, 300, 0, 260) frame.Position = UDim2.new(0.5, -150, 0.08, 0) frame.AnchorPoint = Vector2.new(0.5, 0) frame.BackgroundColor3 = FRAME_BG frame.Active = true frame.Draggable = true Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 18)
 
-    -- Title Bar
-    local titleBar = Instance.new("Frame", frame)
-    titleBar.Size = UDim2.new(1, 0, 0, 40)
-    titleBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    titleBar.BorderSizePixel = 0
+local stroke = Instance.new("UIStroke", frame) stroke.Color = ACCENT_BLUE stroke.Thickness = 3
 
-    local titleLabel = Instance.new("TextLabel", titleBar)
-    titleLabel.Size = UDim2.new(1, 0, 1, 0)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = ">>> " .. title:upper() .. " <<<"
-    titleLabel.Font = Enum.Font.Code
-    titleLabel.TextColor3 = Color3.fromRGB(0, 0, 0)
-    titleLabel.TextSize = 16
-    titleLabel.TextStrokeTransparency = 0
-    titleLabel.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+local gradient = Instance.new("UIGradient", frame) gradient.Color = ColorSequence.new{ ColorSequenceKeypoint.new(0, Color3.fromRGB(10,12,20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(12,22,36)) } gradient.Rotation = 45
 
-    -- ON Button (Green)
-    local onBtn = Instance.new("TextButton", frame)
-    onBtn.Size = UDim2.new(0.35, 0, 0.25, 0)
-    onBtn.Position = UDim2.new(0.08, 0, 0.65, 0)
-    onBtn.Text = "[ON]"
-    onBtn.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
-    onBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-    onBtn.Font = Enum.Font.Code
-    onBtn.TextSize = 18
-    onBtn.BorderSizePixel = 2
-    onBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+-- Title local title = Instance.new("TextLabel", frame) title.Size = UDim2.new(1, -36, 0, 30) title.Position = UDim2.new(0, 18, 0, 8) title.BackgroundTransparency = 1 title.Font = Enum.Font.Arcade title.TextSize = 18 title.TextColor3 = ACCENT_BLUE title.Text = "Illusion Hub" title.TextXAlignment = Enum.TextXAlignment.Center
 
-    -- OFF Button (Red)
-    local offBtn = Instance.new("TextButton", frame)
-    offBtn.Size = UDim2.new(0.35, 0, 0.25, 0)
-    offBtn.Position = UDim2.new(0.57, 0, 0.65, 0)
-    offBtn.Text = "[OFF]"
-    offBtn.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
-    offBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    offBtn.Font = Enum.Font.Code
-    offBtn.TextSize = 18
-    offBtn.BorderSizePixel = 2
-    offBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+-- Close button local closeBtn = Instance.new("TextButton", frame) closeBtn.Size = UDim2.new(0, 26, 0, 26) closeBtn.Position = UDim2.new(1, -34, 0, 6) closeBtn.BackgroundColor3 = DARK_BLUE closeBtn.Text = "×" closeBtn.TextColor3 = BUTTON_TEXT closeBtn.Font = Enum.Font.SourceSansBold closeBtn.TextSize = 20 closeBtn.BorderSizePixel = 0 Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0,8)
 
-    onBtn.MouseButton1Click:Connect(onCallback)
-    offBtn.MouseButton1Click:Connect(offCallback)
+closeBtn.MouseEnter:Connect(function() closeBtn.BackgroundColor3 = DARK_BLUE_HOVER end) closeBtn.MouseLeave:Connect(function() closeBtn.BackgroundColor3 = DARK_BLUE end)
 
-    -- Extra Buttons
-    if extraButtons then
-        for i, btn in pairs(extraButtons) do
-            local b = Instance.new("TextButton", frame)
-            b.Size = UDim2.new(0.85, 0, 0, 25)
-            b.Position = UDim2.new(0.075, 0, 0.3 + (i-1) * 0.15, 0)
-            b.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-            b.Text = ">> " .. btn.Text .. " <<"
-            b.TextColor3 = Color3.fromRGB(255, 255, 255)
-            b.Font = Enum.Font.Code
-            b.TextSize = 14
-            b.BorderSizePixel = 1
-            b.BorderColor3 = Color3.fromRGB(255, 255, 255)
-            b.MouseButton1Click:Connect(btn.Callback)
-        end
-    end
+local function toggleUI() frame.Visible = not frame.Visible if frame.Visible then closeBtn.BackgroundColor3 = DARK_BLUE else closeBtn.BackgroundColor3 = ACCENT_BLUE end end closeBtn.MouseButton1Click:Connect(toggleUI)
 
-    -- Draggable
-    local drag, dragInput, startPos, startDrag
-    titleBar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            drag = true
-            startDrag = input.Position
-            startPos = frame.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    drag = false
-                end
-            end)
-        end
-    end)
-    titleBar.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if input == dragInput and drag then
-            local delta = input.Position - startDrag
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
+-- buttons layout helper local function makeButton(parent, text, y) local b = Instance.new("TextButton", parent) b.Size = UDim2.new(0.9, 0, 0, 40) b.Position = UDim2.new(0.05, 0, 0, y) b.Font = Enum.Font.Arcade b.TextSize = 16 b.Text = text b.BackgroundColor3 = DARK_BLUE b.TextColor3 = BUTTON_TEXT b.BorderSizePixel = 0 Instance.new("UICorner", b).CornerRadius = UDim.new(0,10) b.MouseEnter:Connect(function() if b.BackgroundColor3 == DARK_BLUE then b.BackgroundColor3 = DARK_BLUE_HOVER end end) b.MouseLeave:Connect(function() b.BackgroundColor3 = DARK_BLUE end) return b end
+
+-- Main button (idle dark blue) local mainBtn = makeButton(frame, "Click for respawn", 44)
+
+-- Teleport Highest button local tpHighestBtn = makeButton(frame, "Teleport Highest", 92)
+
+-- Brainrot (once) button local brainrotBtn = makeButton(frame, "Brainrot (once)", 188)
+
+-- Discord button (kept as secondary, smaller) local discordBtn = Instance.new("TextButton", frame) discordBtn.Size = UDim2.new(0.4, 0, 0, 28) discordBtn.Position = UDim2.new(0.55, 0, 0, 8) discordBtn.Font = Enum.Font.Arcade discordBtn.TextSize = 12 discordBtn.Text = "buy in discord" discordBtn.BackgroundColor3 = DARK_BLUE discordBtn.TextColor3 = BUTTON_TEXT Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0,8)
+
+discordBtn.MouseEnter:Connect(function() discordBtn.BackgroundColor3 = DARK_BLUE_HOVER end) discordBtn.MouseLeave:Connect(function() discordBtn.BackgroundColor3 = DARK_BLUE end) discordBtn.MouseButton1Click:Connect(function() discordBtn.BackgroundColor3 = ACCENT_BLUE discordBtn.Text = "copied to clipboard!" task.wait(1.4) discordBtn.BackgroundColor3 = DARK_BLUE discordBtn.Text = "buy in discord" end)
+
+-- ====== Fullscreen loading screen (BLUE-STYLED) ====== local function createLoadingScreen() local existing = playerGui:FindFirstChild("IllusionHub_LoadingScreen") if existing then return existing end
+
+local loadingGui = Instance.new("ScreenGui")
+loadingGui.Name = "IllusionHub_LoadingScreen"
+loadingGui.ResetOnSpawn = false
+loadingGui.Parent = playerGui
+loadingGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+loadingGui.IgnoreGuiInset = true
+
+local bg = Instance.new("Frame", loadingGui)
+bg.Size = UDim2.new(1,0,1,0)
+bg.Position = UDim2.new(0,0,0,0)
+bg.BackgroundColor3 = Color3.fromRGB(0,0,0)
+bg.BorderSizePixel = 0
+bg.ZIndex = 9999
+
+local container = Instance.new("Frame", bg)
+container.Size = UDim2.new(0.86, 0, 0.68, 0)
+container.Position = UDim2.new(0.5, 0, 0.5, 0)
+container.AnchorPoint = Vector2.new(0.5, 0.5)
+container.BackgroundTransparency = 1
+container.ZIndex = 10000
+
+local imgFrame = Instance.new("Frame", container)
+imgFrame.Size = UDim2.new(0, 320, 0, 320)
+imgFrame.Position = UDim2.new(0.5, -160, 0.08, 0)
+imgFrame.BackgroundTransparency = 1
+
+if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+	imgFrame.Size = UDim2.new(0, 220, 0, 220)
+	imgFrame.Position = UDim2.new(0.5, -110, 0.06, 0)
 end
 
----------------------------------------------------
--- Bridge System (Auto-generating)
----------------------------------------------------
-local function updateBridge()
-    if not bridgeEnabled then return end
-    
-    local char = player.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    
-    local hrp = char.HumanoidRootPart
-    
-    -- Clean old bridge parts
-    for i = #bridgeParts, 1, -1 do
-        local part = bridgeParts[i]
-        if not part or not part.Parent or (part.Position - hrp.Position).Magnitude > 50 then
-            if part and part.Parent then part:Destroy() end
-            table.remove(bridgeParts, i)
-        end
-    end
-    
-    -- Create new bridge part
-    local part = Instance.new("Part")
-    part.Size = Vector3.new(8, 0.5, 8)
-    part.Anchored = true
-    part.CanCollide = true
-    part.Color = Color3.fromRGB(20, 20, 20)
-    part.Position = Vector3.new(hrp.Position.X, hrp.Position.Y - 3.5, hrp.Position.Z)
-    part.Parent = workspace
-    
-    table.insert(bridgeParts, part)
-end
+local image = Instance.new("ImageLabel", imgFrame)
+image.Size = UDim2.new(1,0,1,0)
+image.Position = UDim2.new(0,0,0,0)
+image.BackgroundTransparency = 0
+image.BackgroundColor3 = Color3.fromRGB(8,12,20)
+image.Image = "rbxassetid://87242907899101"
+image.ScaleType = Enum.ScaleType.Crop
+local imgCorner = Instance.new("UICorner", image)
+imgCorner.CornerRadius = UDim.new(0, 36)
 
----------------------------------------------------
--- Float System (Anti-Anticheat)
----------------------------------------------------
-local function enableFloat()
-    floatEnabled = true
-    
-    local char = player.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    
-    -- Create invisible floating platform
-    floatPlatform = Instance.new("Part")
-    floatPlatform.Size = Vector3.new(8, 1, 8)
-    floatPlatform.Anchored = true
-    floatPlatform.CanCollide = true
-    floatPlatform.Transparency = 1
-    floatPlatform.Position = basePos
-    floatPlatform.Parent = workspace
-    
-    -- Float animation loop
-    task.spawn(function()
-        while floatEnabled and floatPlatform do
-            -- Up
-            local upTween = TweenService:Create(floatPlatform, 
-                TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
-                {Position = basePos + Vector3.new(0, 15, 0)}
-            )
-            upTween:Play()
-            upTween.Completed:Wait()
-            
-            if not floatEnabled then break end
-            
-            -- Down
-            local downTween = TweenService:Create(floatPlatform, 
-                TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), 
-                {Position = basePos - Vector3.new(0, 15, 0)}
-            )
-            downTween:Play()
-            downTween.Completed:Wait()
-        end
-    end)
-end
+local bigTitle = Instance.new("TextLabel", container)
+bigTitle.Size = UDim2.new(1, 0, 0, 44)
+bigTitle.Position = UDim2.new(0, 0, 0.62, 0)
+bigTitle.BackgroundTransparency = 1
+bigTitle.Font = Enum.Font.Arcade
+bigTitle.TextSize = 28
+bigTitle.TextColor3 = ACCENT_BLUE
+bigTitle.Text = "Illusion Hub"
+bigTitle.TextXAlignment = Enum.TextXAlignment.Center
+bigTitle.ZIndex = 10001
 
-local function disableFloat()
-    floatEnabled = false
-    if floatPlatform then
-        floatPlatform:Destroy()
-        floatPlatform = nil
-    end
-end
+local loadingText = Instance.new("TextLabel", container)
+loadingText.Size = UDim2.new(1, 0, 0, 56)
+loadingText.Position = UDim2.new(0, 0, 0.72, 0)
+loadingText.BackgroundTransparency = 1
+loadingText.Font = Enum.Font.Arcade
+loadingText.TextSize = 22
+loadingText.TextColor3 = ACCENT_LIGHT
+loadingText.Text = "Please wait, teleporting you to your base"
+loadingText.TextWrapped = true
+loadingText.TextXAlignment = Enum.TextXAlignment.Center
+loadingText.TextYAlignment = Enum.TextYAlignment.Center
+loadingText.ZIndex = 10001
 
----------------------------------------------------
--- Bridge Update Loop
----------------------------------------------------
-RunService.Heartbeat:Connect(function()
-    if bridgeEnabled then
-        updateBridge()
-    end
+local dots = Instance.new("TextLabel", container)
+dots.Size = UDim2.new(1,0,0,36)
+dots.Position = UDim2.new(0,0,0.84,0)
+dots.BackgroundTransparency = 1
+dots.Font = Enum.Font.Arcade
+dots.TextSize = 28
+dots.TextColor3 = ACCENT_LIGHT
+dots.Text = "●●●"
+dots.TextXAlignment = Enum.TextXAlignment.Center
+dots.ZIndex = 10001
+
+task.spawn(function()
+	local patterns = {"●○○", "●●○", "●●●", "○●●", "○○●", "○○○"}
+	local i = 1
+	while loadingGui.Parent do
+		dots.Text = patterns[i]
+		i = i + 1
+		if i > #patterns then i = 1 end
+		task.wait(0.36)
+	end
 end)
 
----------------------------------------------------
--- Main Tab
----------------------------------------------------
-local MainTab = Window:MakeTab({Name = "MAIN"})
+bg.InputBegan:Connect(function() end)
+return loadingGui
 
--- Bridge
-MainTab:AddButton({
-    Name = "BRIDGE SYSTEM",
-    Callback = function()
-        createArcadeGUI("BRIDGE",
-            function() bridgeEnabled = true end,
-            function() 
-                bridgeEnabled = false
-                for _, part in pairs(bridgeParts) do
-                    if part and part.Parent then part:Destroy() end
-                end
-                bridgeParts = {}
-            end
-        )
-    end
-})
+end
 
--- Float
-MainTab:AddButton({
-    Name = "FLOAT SYSTEM",
-    Callback = function()
-        createArcadeGUI("FLOAT", enableFloat, disableFloat, {
-            {
-                Text = "SET BASE POSITION",
-                Callback = function()
-                    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                        basePos = player.Character.HumanoidRootPart.Position
-                    end
-                end
-  
+-- ====== Countdown helper (3 seconds) ====== local function showCountdown(seconds) local existing = playerGui:FindFirstChild("IllusionHub_Countdown") if existing then pcall(function() existing:Destroy() end) end
+
+local cg = Instance.new("ScreenGui")
+cg.Name = "IllusionHub_Countdown"
+cg.ResetOnSpawn = false
+cg.Parent = playerGui
+cg.IgnoreGuiInset = true
+cg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local bg = Instance.new("Frame", cg)
+bg.Size = UDim2.new(1,0,1,0)
+bg.Position = UDim2.new(0,0,0,0)
+bg.BackgroundTransparency = 1
+bg.BorderSizePixel = 0
+
+local label = Instance.new("TextLabel", bg)
+label.Size = UDim2.new(0.5, 0, 0.3, 0)
+label.Position = UDim2.new(0.5, 0, 0.45, 0)
+label.AnchorPoint = Vector2.new(0.5, 0.5)
+label.BackgroundTransparency = 0.6
+label.BackgroundColor3 = Color3.fromRGB(6,6,12)
+label.Font = Enum.Font.Arcade
+label.TextSize = 96
+label.TextColor3 = ACCENT_BLUE
+label.Text = tostring(seconds)
+label.TextStrokeTransparency = 0.5
+label.TextXAlignment = Enum.TextXAlignment.Center
+label.TextYAlignment = Enum.TextYAlignment.Center
+local corner = Instance.new("UICorner", label)
+corner.CornerRadius = UDim.new(0, 18)
+
+for i = seconds, 1, -1 do
+	label.Text = tostring(i)
+	local tweenIn = TweenService:Create(label, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextSize = 140})
+	local tweenOut = TweenService:Create(label, TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut), {TextSize = 96})
+	tweenIn:Play()
+	tweenIn.Completed:Wait()
+	task.wait(0.18)
+	tweenOut:Play()
+	task.wait(0.64)
+end
+
+label.Text = "GO!"
+label.TextSize = 120
+task.wait(0.38)
+pcall(function() cg:Destroy() end)
+
+end
+
+-- ====== GOD MODE & TELEPORT helpers (unchanged logic, safer) ====== local activeHealthConn local function enableGodMode(char) if not char then return end local humanoid = char:FindFirstChildOfClass("Humanoid") local root = char:FindFirstChild("HumanoidRootPart") if humanoid then pcall(function() humanoid.MaxHealth = 1e6 humanoid.Health = humanoid.MaxHealth end) if activeHealthConn then activeHealthConn:Disconnect() end activeHealthConn = humanoid.HealthChanged:Connect(function() if humanoid and humanoid.Parent then pcall(function() humanoid.Health = humanoid.MaxHealth end) end end) end if root then pcall(function() root.Anchored = true end) end for _, p in pairs(char:GetDescendants()) do if p:IsA("BasePart") then pcall(function() p.CanCollide = false end) end end end
+
+local function disableGodMode(char) if not char then return end local humanoid = char:FindFirstChildOfClass("Humanoid") local root = char:FindFirstChild("HumanoidRootPart") if activeHealthConn then pcall(function() activeHealthConn:Disconnect() end); activeHealthConn = nil end if humanoid then pcall(function() humanoid.MaxHealth = 100; humanoid.Health = math.min(100, humanoid.Health) end) end if root then pcall(function() root.Anchored = false end) end for _, p in pairs(char:GetDescendants()) do if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end end end
+
+local function safeDisableCollisions(char) for _, p in pairs(char:GetDescendants()) do if p:IsA("BasePart") then pcall(function() p.CanCollide = false end) end end end local function safeEnableCollisions(char) for _, p in pairs(char:GetDescendants()) do if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end end end
+
+local function advancedTeleport(char, targetCFrame) if not char or not targetCFrame then return false end local root = char:FindFirstChild("HumanoidRootPart") local humanoid = char:FindFirstChildOfClass("Humanoid") if not root then return false end
+
+pcall(function() if humanoid then humanoid.PlatformStand = true end end)
+safeDisableCollisions(char)
+pcall(function() root.Anchored = true end)
+
+pcall(function() root.CFrame = targetCFrame + Vector3.new(0,6,0) end)
+task.wait(0.18)
+
+local start = root.CFrame
+for i = 0, 1, 0.25 do
+	pcall(function() root.CFrame = start:Lerp(targetCFrame + Vector3.new(0,6,0), i) end)
+	task.wait(0.08)
+end
+
+for attempt = 1, 6 do
+	pcall(function()
+		local jitter = Vector3.new(math.random(-2,2), math.random(4,8), math.random(-2,2))
+		root.CFrame = targetCFrame + jitter
+	end)
+	task.wait(0.08)
+end
+
+pcall(function() root.CFrame = targetCFrame + Vector3.new(0,3,0) end)
+task.wait(0.06)
+
+pcall(function() root.Anchored = false end)
+pcall(function() if humanoid then humanoid.PlatformStand = false end end)
+safeEnableCollisions(char)
+return true
+
+end
+
+-- ====== Plot detection (cached) ====== local workspaceOK = workspace local plotsFolder = workspaceOK:FindFirstChild("Plots") local plotsCache = {}
+
+local function computeBoundingBoxForInstance(inst) local minX, minY, minZ = math.huge, math.huge, math.huge local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge local found = false for _, part in pairs(inst:GetDescendants()) do if part:IsA("BasePart") then local pmin = part.Position - (part.Size/2) local pmax = part.Position + (part.Size/2) minX = math.min(minX, pmin.X); minY = math.min(minY, pmin.Y); minZ = math.min(minZ, pmin.Z) maxX = math.max(maxX, pmax.X); maxY = math.max(maxY, pmax.Y); maxZ = math.max(maxZ, pmax.Z) found = true end end if not found then return nil end local size = Vector3.new(maxX - minX, maxY - minY, maxZ - minZ) local center = Vector3.new((minX + maxX)/2, (minY + maxY)/2, (minZ + maxZ)/2) return {Center = CFrame.new(center), Size = size} end
+
+local function rebuildPlotsCache() plotsCache = {} plotsFolder = workspaceOK:FindFirstChild("Plots") if not plotsFolder then return end for _, plot in pairs(plotsFolder:GetChildren()) do if plot:IsA("Model") or plot:IsA("Folder") then local bounds = computeBoundingBoxForInstance(plot) if bounds then local delivery = nil for _, d in pairs(plot:GetDescendants()) do if d:IsA("BasePart") and d.Name == "DeliveryHitbox" then delivery = d; break end end table.insert(plotsCache, {model = plot, bounds = bounds, delivery = delivery}) end end end end rebuildPlotsCache() if not plotsFolder then workspaceOK.ChildAdded:Connect(function(child) if child.Name == "Plots" then rebuildPlotsCache() end end) else plotsFolder.ChildAdded:Connect(rebuildPlotsCache) plotsFolder.ChildRemoved:Connect(rebuildPlotsCache) end
+
+local function pointInsideBox(point, centerCFrame, size) local localPos = centerCFrame:PointToObjectSpace(point) local half = size*0.5 local eps = 0.05 return math.abs(localPos.X) <= half.X + eps and math.abs(localPos.Y) <= half.Y + eps and math.abs(localPos.Z) <= half.Z + eps end
+
+local function findPlotByPosition(pos) for _, info in pairs(plotsCache) do if info.bounds and pointInsideBox(pos, info.bounds.Center, info.bounds.Size) then return info end end return nil end
+
+local function findDeliveryInReplicatedBases() local bases = ReplicatedStorage:FindFirstChild("Bases") if not bases then return nil end for _, child in pairs(bases:GetDescendants()) do if child:IsA("BasePart") and child.Name == "DeliveryHitbox" then return child end end return nil end
+
+-- ====== Home plot detection permanent ====== local homePlotInfo = nil local function detectHomePlotOnceAtPosition(pos) if #plotsCache == 0 then rebuildPlotsCache() end local info = findPlotByPosition(pos) if info then homePlotInfo = {model = info.model, delivery = info.delivery} return true end if workspaceOK:FindFirstChild("Plots") then local best, bestDist = nil, math.huge for _, plot in pairs(workspaceOK.Plots:GetChildren()) do for _, d in pairs(plot:GetDescendants()) do if d:IsA("BasePart") and d.Name == "DeliveryHitbox" then local dist = (d.Position - pos).Magnitude if dist < bestDist then bestDist = dist; best = d end end end end if best and bestDist < 120 then homePlotInfo = {model = best.Parent, delivery = best} return true end end local repDelivery = findDeliveryInReplicatedBases() if repDelivery then homePlotInfo = {model = nil, delivery = repDelivery} return true end return false end
+
+local function detectHomePlotOnce(char) if homePlotInfo then return true end if not char then return false end local root = char:FindFirstChild("HumanoidRootPart") if not root then return false end task.wait(0.06) return detectHomePlotOnceAtPosition(root.Position) end
+
+-- CharacterAdded player.CharacterAdded:Connect(function(char) local tries = 0 while tries < 80 and not char:FindFirstChild("HumanoidRootPart") do task.wait(0.05); tries = tries + 1 end if not char:FindFirstChild("HumanoidRootPart") then return end if not homePlotInfo then detectHomePlotOnce(char) if homePlotInfo then mainBtn.BackgroundColor3 = DARK_BLUE mainBtn.Text = "Instant TP" end end end)
+
+-- ====== Execution flow (mainBtn) ====== local executing = false local function destroyAllHubGuis() pcall(function() for , g in pairs(playerGui:GetChildren()) do if typeof(g.Name) == "string" and string.find(g.Name, "IllusionHub") then g:Destroy() end end end) end
+
+local function executeMainFunction() if executing then return end executing = true
+
+-- SHOW 3s COUNTDOWN BEFORE ANY ACTION
+showCountdown(3)
+
+-- First-time: force respawn and set homePlot permanently
+if not homePlotInfo then
+	mainBtn.BackgroundColor3 = ACCENT_BLUE
+	mainBtn.Text = "Respawning..."
+	pcall(function()
+		if player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then pcall(function() hum.Health = 0 end) end
+		end
+		local newChar = player.CharacterAdded:Wait()
+		local root = newChar:WaitForChild("HumanoidRootPart", 8)
+		if root then task.wait(0.28); detectHomePlotOnce(newChar) end
+	end)
+	mainBtn.BackgroundColor3 = DARK_BLUE
+	mainBtn.Text = "Instant TP"
+	executing = false
+	return
+end
+
+-- Otherwise: wait for proximity prompt -> god mode -> loading -> teleport attempts
+mainBtn.BackgroundColor3 = ACCENT_BLUE
+mainBtn.Text = "Wait for prompt"
+mainBtn.TextSize = 14
+
+local conn
+conn = ProximityPromptService.PromptTriggered:Connect(function(prompt, playerWhoTriggered)
+	if playerWhoTriggered ~= player then return end
+	if conn then conn:Disconnect(); conn = nil end
+
+	local char = player.Character
+	if char then enableGodMode(char) end
+
+	local loading = createLoadingScreen()
+
+	task.spawn(function()
+		task.wait(1.6)
+		local charNow = player.Character
+		if not (charNow and charNow:FindFirstChild("HumanoidRootPart")) then
+			if loading then loading:Destroy() end
+			mainBtn.BackgroundColor3 = DARK_BLUE
+			mainBtn.Text = "Instant TP"
+			executing = false
+			disableGodMode(charNow)
+			return
+		end
+
+		-- resolve delivery
+		local delivery = homePlotInfo and homePlotInfo.delivery
+		if not delivery then
+			if homePlotInfo and homePlotInfo.model then
+				for _, d in pairs(homePlotInfo.model:GetDescendants()) do
+					if d:IsA("BasePart") and d.Name == "DeliveryHitbox" then delivery = d; break end
+				end
+			end
+			if not delivery then delivery = findDeliveryInReplicatedBases() end
+		end
+
+		if not delivery then
+			if loading then loading:Destroy() end
+			mainBtn.BackgroundColor3 = DARK_BLUE
+			mainBtn.Text = "Delivery not found"
+			task.wait(1.4)
+			mainBtn.Text = "Instant TP"
+			executing = false
+			disableGodMode(charNow)
+			return
+		end
+
+		-- perform attempts for total 6 seconds (fast)
+		local startTime = tick()
+		local success = false
+		while tick() - startTime < 6 do
+			if advancedTeleport(charNow, delivery.CFrame) then success = true; break end
+			task.wait(0.18)
+		end
+
+		if loading then loading:Destroy() end
+		if success then
+			mainBtn.BackgroundColor3 = DARK_BLUE
+			mainBtn.Text = "Teleported"
+		else
+			mainBtn.BackgroundColor3 = DARK_BLUE
+			mainBtn.Text = "Failed"
+		end
+		task.wait(0.8)
+		mainBtn.Text = "Instant TP"
+		executing = false
+		disableGodMode(charNow)
+	end)
+end)
+
+end
+
+mainBtn.MouseButton1Click:Connect(executeMainFunction)
+
+-- ====== Teleport Highest button logic =====n local function getHighestPartInTarget(target) if not target then return nil end local best = nil local bestY = -math.huge for _, d in pairs(target:GetDescendants()) do if d:IsA("BasePart") then if d.Position.Y > bestY then bestY = d.Position.Y; best = d end end end return best end
+
+tpHighestBtn.MouseButton1Click:Connect(function() showCountdown(3) local char = player.Character if not char or not char:FindFirstChild("HumanoidRootPart") then 
